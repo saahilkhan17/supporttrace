@@ -1,10 +1,17 @@
 import uuid
-from datetime import datetime, timezone
-from sqlalchemy import Column, String, Text, Float, Integer, JSON, DateTime, Boolean
+from datetime import UTC, datetime
+
+from sqlalchemy import JSON, Boolean, Column, DateTime, Float, Integer, String, Text
+
 from .db import Base
 
-def uid(): return str(uuid.uuid4())
-def now(): return datetime.now(timezone.utc)
+
+def uid():
+    return str(uuid.uuid4())
+
+
+def now():
+    return datetime.now(UTC)
 
 class Case(Base):
     __tablename__ = "cases"
@@ -21,7 +28,8 @@ class Investigation(Base):
     __tablename__ = "investigations"
     id = Column(String, primary_key=True, default=uid)
     case_id = Column(String, nullable=False, index=True)
-    status = Column(String, default="running")  # running, awaiting_review, approved, rejected, needs_more, escalated, verified, verification_failed
+    # Status values: running, awaiting_review, approved, rejected, needs_more, escalated, verified, verification_failed
+    status = Column(String, default="running")
     classification = Column(String, default="")
     hypotheses = Column(JSON, default=list)
     steps = Column(JSON, default=list)

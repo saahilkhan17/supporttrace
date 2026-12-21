@@ -10,22 +10,33 @@ An optional OPENAI_API_KEY / ANTHROPIC_API_KEY is not required: the
 deterministic evidence engine runs without any LLM key, which keeps the
 evaluation reproducible.
 """
-import asyncio, re, time
+import re
 from typing import TypedDict
-from langgraph.graph import StateGraph, END
+
+from langgraph.graph import END, StateGraph
+
 from . import tools
-from .scenarios import BY_ERROR, BY_ID
 from .db import SessionLocal
 from .models import Evidence
+from .scenarios import BY_ERROR
 
 MAX_ITERATIONS = 3
 
 # symptom keywords -> candidate probe endpoints for the API tool
 PROBES = [
- (["401", "api key", "token"], [("GET", "/v1/users/me", {"x-api-key": "bad-key"}), ("GET", "/v1/users/me", {"Authorization": "Bearer expired-token"})]),
- (["payment", "pay"], [("POST", "/v1/payments", {"amount_cents": -5}), ("POST", "/v1/payments", {"amount_cents": 1000})]),
- (["order"], [("GET", "/v1/orders/1001", {}), ("GET", "/v1/orders/2002", {})]),
- (["report", "admin"], [("GET", "/v1/admin/user-report", {"x-user-role": "customer"}), ("GET", "/v1/admin/user-report", {"x-user-role": "admin"})]),
+    (["401", "api key", "token"], [
+        ("GET", "/v1/users/me", {"x-api-key": "bad-key"}),
+        ("GET", "/v1/users/me", {"Authorization": "Bearer expired-token"}),
+    ]),
+    (["payment", "pay"], [
+        ("POST", "/v1/payments", {"amount_cents": -5}),
+        ("POST", "/v1/payments", {"amount_cents": 1000}),
+    ]),
+    (["order"], [("GET", "/v1/orders/1001", {}), ("GET", "/v1/orders/2002", {})]),
+    (["report", "admin"], [
+        ("GET", "/v1/admin/user-report", {"x-user-role": "customer"}),
+        ("GET", "/v1/admin/user-report", {"x-user-role": "admin"}),
+    ]),
  (["shipping", "quote"], [("GET", "/v1/shipping/quote", {})]),
  (["search", "slow"], [("GET", "/v1/search?q=shoe", {})]),
  (["notification"], [("GET", "/v1/notifications", {})]),
@@ -42,7 +53,8 @@ def classify(text: str) -> str:
                       ("Configuration", ["500", "checkout", "disabled", "config"]),
                       ("API", ["429", "422", "endpoint", "request"]),
                       ("Performance", ["slow", "seconds", "timeout"]) ]:
-        if any(k in t for k in keys): return cat
+        if any(k in t for k in keys):
+            return cat
     return "General / API"
 
 class InvState(TypedDict, total=False):
@@ -71,24 +83,34 @@ def hypothesis_templates(classification, text):
 
 def match_evidence_to_scenario(evidence):
     """Return (scenario, supporting_evidence_ids) from evidence signatures."""
+    observed = [e for e in evidence if e.get("type") != "documentation"]
     codes = []
-    for e in evidence:
+    for e in observed:
         m = re.search(r'"error":\s*"(\w+)"', e.get("content", "")) or re.search(r"\[(\w+)\]", e.get("content", ""))
-        if m: codes.append(m.group(1))
+        if m:
+            codes.append(m.group(1))
         for code in BY_ERROR:
-            if code in e.get("content", ""): codes.append(code)
+            if code in e.get("content", ""):
+                codes.append(code)
     for code in codes:
-        if code in BY_ERROR: return BY_ERROR[code], code
+        if code in BY_ERROR:
+            return BY_ERROR[code], code
     # S2 slow probes: took_ms in search body
-    for e in evidence:
+    for e in observed:
         if "slow_query" in e.get("content", "") or '"took_ms": 2' in e.get("content", ""):
             return BY_ERROR["slow_query"], "slow_query"
     return None, None
 
 async def _run(state):
-    case = state["case"]; text = (case["title"] + " " + case["description"]).lower()
+    case = state["case"]
+    text = (case["title"] + " " + case["description"]).lower()
     _step(state, "classify", f"Classified as {state['classification']}")
-    _step(state, "plan", "Plan: search logs, probe affected endpoints, inspect database read-only, search documentation. Max 3 iterations.")
+    _step(
+        state,
+        "plan",
+        "Plan: search logs, probe affected endpoints, inspect database read-only, "
+        "search documentation. Max 3 iterations.",
+    )
     _step(state, "hypothesise", f"{len(state['hypotheses'])} hypotheses generated")
     ev: list = []
     def add(type_, source, content, stance="neutral", hid=None, rid=None):
@@ -101,22 +123,38 @@ async def _run(state):
         recent = logs[-8:]
         for lg in recent:
             stance = "supports" if lg["level"] in ("ERROR", "WARN") else "neutral"
-            add("log", "simulated-app logs", f"[{lg['error_code']}] {lg['message']}", stance, "H1", lg.get("request_id"))
+            add(
+                "log", "simulated-app logs", f"[{lg['error_code']}] {lg['message']}", stance, "H1", lg.get("request_id")
+            )
         _step(state, "collect:log_search", f"{len(recent)} log entries retrieved")
     except Exception as ex:
         _step(state, "collect:log_search", f"failed: {ex}")
     # 2. API diagnostics
     probes = []
     for keys, ps in PROBES:
-        if any(k in text for k in keys): probes += ps
-    if not probes: probes = [("GET", "/health", {})]
+        if any(k in text for k in keys):
+            probes += ps
+    if not probes:
+        probes = [("GET", "/health", {})]
     for method, path, headers in probes[:4]:
         state["tool_calls"].append(f"api_diagnostic {method} {path}")
         try:
-            body = headers if method == "GET" else headers
-            r = await tools.api_diagnostic(method, path, headers if method == "GET" else {}, json=body if method == "POST" else None)
+            r = await tools.api_diagnostic(
+                method,
+                path,
+                headers if method == "GET" else {},
+                json=headers if method == "POST" else None,
+            )
             stance = "supports" if r["status"] >= 400 else "contradicts"
-            add("api", f"simulated-app {method} {path}", f"HTTP {r['status']} in {r['ms']}ms: {r['body']}", stance, "H1", (r["body"].get("request_id") if isinstance(r["body"], dict) else None))
+            rid = r["body"].get("request_id") if isinstance(r["body"], dict) else None
+            add(
+                "api",
+                f"simulated-app {method} {path}",
+                f"HTTP {r['status']} in {r['ms']}ms: {r['body']}",
+                stance,
+                "H1",
+                rid,
+            )
             _step(state, "collect:api_diagnostic", f"{method} {path} -> HTTP {r['status']} ({r['ms']}ms)")
         except Exception as ex:
             _step(state, "collect:api_diagnostic", f"{path} failed: {ex}")
@@ -126,8 +164,18 @@ async def _run(state):
         rows = tools.sql_investigation("SELECT id, email, role FROM app_users")
         orders = tools.sql_investigation("SELECT id, status FROM app_orders")
         add("sql", "postgresql app_users", f"Users sampled: {rows}", "neutral")
-        add("sql", "postgresql app_orders", f"Orders present: {[o['id'] for o in orders]}; 2002 present in DBA view: {2002 in [o['id'] for o in orders]}", "neutral")
-        _step(state, "collect:sql_investigation", f"schema read-only queries returned {len(rows)} users, {len(orders)} orders")
+        order_ids = [o["id"] for o in orders]
+        add(
+            "sql",
+            "postgresql app_orders",
+            f"Orders present: {order_ids}; 2002 present in DBA view: {2002 in order_ids}",
+            "neutral",
+        )
+        _step(
+            state,
+            "collect:sql_investigation",
+            f"schema read-only queries returned {len(rows)} users, {len(orders)} orders",
+        )
     except Exception as ex:
         _step(state, "collect:sql_investigation", f"failed: {ex}")
     # 4. Documentation search
@@ -145,25 +193,46 @@ async def _run(state):
     scenario, code = match_evidence_to_scenario(ev)
     _step(state, "analyse", f"Evidence signatures matched: {code or 'none'}")
     if scenario:
-        supporting = [e for e in ev if code in e["content"]]
-        contradicting = [e for e in ev if e["stance"] == "contradicts" and code not in e["content"]]
-        conf = round(len(supporting) / (len(supporting) + len(contradicting) + 1), 3) if supporting else 0.0
+        supporting = [e for e in ev if e.get("type") != "documentation" and code in e["content"]]
         conf = max(0.55, min(0.97, 0.55 + 0.12 * len(supporting))) if supporting else 0.0
         state["diagnosis"] = {
             "root_cause": scenario["expected_root_cause"], "error_code": code,
             "scenario_id": scenario["id"],
-            "alternative_explanations": ["See hypotheses H1-H4; alternatives were not supported by collected evidence."],
+            "alternative_explanations": [
+                "See hypotheses H1-H4; alternatives were not supported by collected evidence."
+            ],
             "uncertainties": [],
             "supporting_evidence_indexes": [ev.index(e) for e in supporting],
         }
-        state["recommendation"] = {"action": scenario["remediation"], "remediation_action": scenario["remediation_action"],
-                                   "verification": f"After applying, re-run probe {scenario['probe'][0]} {scenario['probe'][1]} and require a success response."}
+        state["recommendation"] = {
+            "action": scenario["remediation"],
+            "remediation_action": scenario["remediation_action"],
+            "verification": (
+                f"After applying, re-run probe {scenario['probe'][0]} {scenario['probe'][1]} "
+                "and require a success response."
+            ),
+        }
         state["confidence"] = conf
-        _step(state, "verify_hypotheses", f"Hypothesis matching '{code}' supported by {len(supporting)} evidence item(s); confidence {conf} (evidence-derived)")
+        _step(
+            state,
+            "verify_hypotheses",
+            f"Hypothesis matching '{code}' supported by {len(supporting)} evidence item(s); "
+            f"confidence {conf} (evidence-derived)",
+        )
     else:
-        state["diagnosis"] = {"root_cause": "Insufficient evidence to identify a root cause", "error_code": None,
-                              "alternative_explanations": [], "uncertainties": ["No evidence signature matched a known failure. More investigation is required; no unsupported conclusion was made."]}
-        state["recommendation"] = {"action": "Escalate to engineering with collected logs, or request further investigation.", "remediation_action": None}
+        state["diagnosis"] = {
+            "root_cause": "Insufficient evidence to identify a root cause",
+            "error_code": None,
+            "alternative_explanations": [],
+            "uncertainties": [
+                "No evidence signature matched a known failure. "
+                "More investigation is required; no unsupported conclusion was made."
+            ],
+        }
+        state["recommendation"] = {
+            "action": "Escalate to engineering with collected logs, or request further investigation.",
+            "remediation_action": None,
+        }
         state["confidence"] = 0.0
         _step(state, "verify_hypotheses", "INSUFFICIENT EVIDENCE: no signature matched; refusing to guess")
     _step(state, "diagnose", state["diagnosis"]["root_cause"])
@@ -179,28 +248,50 @@ def build_graph():
         g.add_node(n, _node)
     g.set_entry_point("classify")
     order = ["classify", "plan", "hypothesise", "collect", "analyse", "diagnose", "human_review"]
-    for a, b in zip(order, order[1:]): g.add_edge(a, b)
+    for a, b in zip(order, order[1:], strict=False):
+        g.add_edge(a, b)
     g.add_edge("human_review", END)
     return g.compile()
 
 GRAPH = build_graph()
 
 async def run_investigation(case: dict) -> dict:
-    state: InvState = {"case": case, "classification": classify(case["title"] + case["description"]),
-                       "hypotheses": hypothesis_templates(classify(case["title"] + case["description"]), case["description"]),
-                       "evidence": [], "steps": [], "tool_calls": [], "diagnosis": {}, "recommendation": {}, "confidence": 0.0}
+    cat = classify(case["title"] + case["description"])
+    state: InvState = {
+        "case": case,
+        "classification": cat,
+        "hypotheses": hypothesis_templates(cat, case["description"]),
+        "evidence": [],
+        "steps": [],
+        "tool_calls": [],
+        "diagnosis": {},
+        "recommendation": {},
+        "confidence": 0.0,
+    }
     # LangGraph orchestrates the node sequence; the collect step runs the tools.
     GRAPH.invoke({k: v for k, v in state.items()})
     state = await _run(state)
     return state
 
 def persist_evidence(investigation_id, case_id, evidence):
-    db = SessionLocal(); out = []
+    db = SessionLocal()
+    out = []
     try:
         for e in evidence:
-            row = Evidence(investigation_id=investigation_id, case_id=case_id, type=e["type"], source=e["source"],
-                           content=e["content"], stance=e["stance"], hypothesis_id=e.get("hypothesis_id"), request_id=e.get("request_id"))
-            db.add(row); db.flush(); out.append(row.id)
-        db.commit(); return out
+            row = Evidence(
+                investigation_id=investigation_id,
+                case_id=case_id,
+                type=e["type"],
+                source=e["source"],
+                content=e["content"],
+                stance=e["stance"],
+                hypothesis_id=e.get("hypothesis_id"),
+                request_id=e.get("request_id"),
+            )
+            db.add(row)
+            db.flush()
+            out.append(row.id)
+        db.commit()
+        return out
     finally:
         db.close()
