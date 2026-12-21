@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en" data-type="software">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="page-type" content="software"><meta name="site-kind" content="software">
+<title>SupportTrace — evidence-backed support investigations</title>
+<meta name="description" content="SupportTrace diagnoses customer-reported application problems from logs, APIs, SQL and documentation, then verifies fixes before anything is marked resolved.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<meta name="color-scheme" content="light dark">
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('st-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="/static/style.css?v=3">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<div class="shell">
+  <aside class="sidebar">
+    <a class="mark" href="#" onclick="show('overview');return false" aria-label="SupportTrace home">
+      <span class="mark-box"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 3v18"/><path d="M6 8c5 0 5 6 10 6"/><circle cx="6" cy="8" r="2.2" fill="var(--sidebar)"/><circle cx="18" cy="14" r="2.2" fill="var(--sidebar)"/></svg></span>
+      SupportTrace
+    </a>
+    <nav aria-label="Primary">
+      <button class="navbtn active" data-screen="overview" onclick="show('overview')" aria-current="page">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>Overview</button>
+      <button class="navbtn" data-screen="cases" onclick="show('cases')">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>Cases</button>
+      <button class="navbtn" data-screen="workspace" onclick="show('workspace')">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Investigation</button>
+      <button class="navbtn" data-screen="knowledge" onclick="show('knowledge')">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19V6a2 2 0 0 1 2-2h13v13H6a2 2 0 0 0-2 2Zm0 0a2 2 0 0 0 2 2h13"/></svg>Knowledge</button>
+      <button class="navbtn" data-screen="evaluation" onclick="show('evaluation')">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 19a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 9V3"/></svg>Evaluation</button>
+    </nav>
+    <p class="sim-state"><span class="sim-dot" aria-hidden="true"></span><span id="simState">simulated app: checking…</span></p>
+    <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" aria-label="Toggle between paper and night theme">Night theme</button>
+  </aside>
+
+  <main id="main" class="content">
+    <section id="screen-overview" class="screen">
+      <div class="page-head">
+        <div>
+          <h1>Overview</h1>
+          <p class="lede">Every diagnosis in SupportTrace is tied to collected evidence — logs, API responses, database reads and guides. Nothing is marked resolved until an engineer approves a fix and its test passes.</p>
+        </div>
+        <div class="hero-actions">
+          <button class="btn primary" onclick="show('cases');document.getElementById('caseTitle').focus()">Open a support case</button>
+          <button class="btn" onclick="show('evaluation')">Run the evaluation</button>
+        </div>
+      </div>
+      <div class="stat-grid" id="stats"></div>
+      <div class="overview-grid">
+        <section aria-labelledby="activityH">
+          <h2 id="activityH">Recent investigation activity</h2>
+          <div id="activity" class="panel"></div>
+        </section>
+        <aside aria-labelledby="traceH">
+          <h2 id="traceH">Latest trace</h2>
+          <ol class="panel trace" id="trace"><li>Waiting for the first investigation.</li></ol>
+          <h2>How a case flows</h2>
+          <ol class="panel flow">
+            <li><b>Classify</b><span>Read the symptom, name the problem area.</span></li>
+            <li><b>Collect</b><span>Search logs, probe APIs, read the database, check guides.</span></li>
+            <li><b>Diagnose</b><span>Match hypotheses against evidence. Say so when it is not enough.</span></li>
+            <li><b>Verify</b><span>Apply the approved fix to the simulated app and re-run its probe.</span></li>
+          </ol>
+        </aside>
+      </div>
+    </section>
+
+    <section id="screen-cases" class="screen" hidden>
+      <div class="page-head"><div><h1>Support cases</h1>
+      <p class="lede">Create a case from a real report, or load a reproducible failure and investigate real logs and responses.</p></div></div>
+      <div class="two-col">
+        <form id="caseForm" class="panel form">
+          <label for="caseTitle">Title <input id="caseTitle" required placeholder="Payments fail with HTTP 500"></label>
+          <label for="caseDesc">What happened? <textarea id="caseDesc" rows="4" required placeholder="Customers cannot check out. POST /v1/payments returns 500 since this morning."></textarea></label>
+          <label for="caseScenario">Reproducible scenario (optional)
+            <select id="caseScenario"><option value="">None — write a free-text case</option></select></label>
+          <label for="caseSeverity">Severity <select id="caseSeverity"><option>Critical</option><option>High</option><option selected>Medium</option><option>Low</option></select></label>
+          <button class="btn primary" type="submit">Create case</button>
+          <p class="hint">Picking a scenario activates that failure in the simulated app, so the investigation collects real evidence instead of guessing.</p>
+        </form>
+        <div>
+          <label class="search">Search cases <input id="caseSearch" type="search" placeholder="order, 401, payment…"></label>
+          <div id="caseList" class="list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-workspace" class="screen" hidden>
+      <div class="page-head"><div><h1>Investigation workspace</h1>
+      <p class="lede">The workflow classifies the problem, tests hypotheses against tools, and stops at your review.</p></div></div>
+      <p id="wsEmpty" class="panel empty">No case open yet. <button class="linkbtn" onclick="show('cases')">Open a case</button> and choose <strong>Open workspace</strong>, then run the investigation.</p>
+      <div id="wsBody" hidden>
+        <div class="ws-head panel">
+          <div class="minw"><p class="kb-meta" id="wsCaseMeta"></p><h2 class="ws-title" id="wsCaseTitle"></h2><p id="wsCaseDesc"></p></div>
+          <button class="btn primary shrink" id="investigateBtn" onclick="runInvestigation()">Investigate</button>
+        </div>
+        <div id="wsProgress" class="panel" hidden role="status" aria-live="polite"><p><span class="pulse" aria-hidden="true"></span> <span id="wsProgressText">Running investigation…</span></p></div>
+        <div class="two-col wide">
+          <div class="minw">
+            <h2>Hypotheses</h2><div id="hypList" class="list"></div>
+            <h2>Investigation steps</h2><ol id="stepList" class="panel steps"></ol>
+          </div>
+          <div class="minw">
+            <h2>Evidence ledger</h2><div id="evidenceList" class="list"></div>
+          </div>
+        </div>
+        <div id="diagnosisPanel" class="panel diagnosis" hidden>
+          <h2 id="diagRoot"></h2>
+          <p class="kb-meta">Diagnosis — awaiting your review</p>
+          <p id="diagMeta"></p>
+          <p><strong>Recommended resolution:</strong> <span id="diagRec"></span></p>
+          <p id="diagAlt"></p><p id="diagUnc"></p>
+          <div id="verifyResult" aria-live="polite"></div>
+          <label for="reviewComment">Comment <textarea id="reviewComment" rows="2"></textarea></label>
+          <div class="row-actions">
+            <button class="btn primary" onclick="review('approve_diagnosis')">Approve diagnosis</button>
+            <button class="btn warn" onclick="review('approve_resolution')">Approve resolution &amp; verify</button>
+            <button class="btn" onclick="review('request_more')">Request further investigation</button>
+            <button class="btn" onclick="review('reject')">Reject</button>
+            <button class="btn danger" onclick="review('escalate')">Escalate</button>
+          </div>
+          <p class="hint">Approving a resolution applies the predefined fix to the simulated app and re-runs its probe. Nothing is marked resolved until that probe passes.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-knowledge" class="screen" hidden>
+      <div class="page-head"><div><h1>Verified knowledge</h1>
+      <p class="lede">Only resolutions that passed verification are stored here. Unverified suggestions never enter this list.</p></div></div>
+      <label class="search">Search articles <input id="kbSearch" type="search" placeholder="token, rate limit, webhook…"></label>
+      <div id="kbList" class="list"></div>
+    </section>
+
+    <section id="screen-evaluation" class="screen" hidden>
+      <div class="page-head"><div><h1>Evaluation</h1>
+      <p class="lede">Runs every reproducible scenario end to end: classify, collect evidence, diagnose, approve the fix, verify. Scores root-cause accuracy, evidence grounding and verification.</p></div>
+      <button class="btn primary shrink" id="evalBtn" onclick="runEvaluation()">Run all 15 scenarios</button></div>
+      <div id="evalSummary" class="stat-grid" style="margin:0 0 20px"></div>
+      <div id="evalList" class="list"></div>
+    </section>
+  </main>
+</div>
+<footer><div class="content-in"><p>SupportTrace runs locally with Docker Compose. The simulated app is a controlled test environment — no production system is changed automatically.</p></div></footer>
+<script src="/static/app.js?v=3"></script>
+</body>
+</html>

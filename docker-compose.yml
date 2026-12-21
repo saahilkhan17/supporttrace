@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: supporttrace
+      POSTGRES_USER: supporttrace
+      POSTGRES_PASSWORD: supporttrace
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U supporttrace"]
+      interval: 3s
+      retries: 10
+  simulated-app:
+    build: .
+    command: ["uvicorn", "app.sim_main:app", "--host", "0.0.0.0", "--port", "8001"]
+    ports: ["8001:8001"]
+    environment:
+      SIM_MODE: "1"
+  backend:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["8000:8000"]
+    environment:
+      DATABASE_URL: postgresql://supporttrace:supporttrace@db:5432/supporttrace
+      SIM_BASE_URL: http://simulated-app:8001
+volumes:
+  pgdata:

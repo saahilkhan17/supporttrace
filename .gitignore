@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.db
+*.log
+*.err
+server.pid
+.unslop-anything/wiring.json
+detect.json
+detect2.json
+shots/
+.env
+.venv/
+agentarena/
