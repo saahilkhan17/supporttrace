@@ -13,6 +13,7 @@
   <img src="https://img.shields.io/badge/LangGraph-agents-1C3C3C" alt="LangGraph">
   <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL">
   <img src="https://img.shields.io/badge/Evaluation-15%2F15%20scenarios-1f7a4d" alt="15/15 evaluation scenarios passing">
+  <img src="https://img.shields.io/badge/coverage-99%25-1f7a4d" alt="99% test coverage">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License"></a>
 </p>
 
@@ -32,6 +33,7 @@
 - [Project structure](#project-structure)
 - [Tech stack](#tech-stack)
 - [Testing](#testing)
+- [Contributing](#contributing)
 - [Design](#design)
 - [Roadmap](#roadmap)
 - [License](#license)
@@ -104,10 +106,12 @@ Open **http://localhost:8000**. PostgreSQL, the backend and the simulated SaaS a
 
 ```bash
 pip install -r requirements.txt
+# Optional: seed demo data and run a sample investigation
+python scripts/seed_demo.py
 uvicorn app.main:app --reload --port 8000
 ```
 
-Locally the backend talks to the simulated app in-process and uses SQLite, so no second server is needed. Set `SIM_BASE_URL=http://localhost:8001` (and run `uvicorn app.sim_main:app --port 8001`) to use the standalone simulated app instead. See `.env.example`.
+For tests, coverage and linting, install dev dependencies with `pip install -r requirements-dev.txt`. Locally the backend uses SQLite by default and talks to the simulated app in-process — no external services, second server or LLM API keys are needed. The dashboard has no CDN dependencies or build step and follows your system dark mode (`prefers-color-scheme`) with a manual theme toggle. Set `SIM_BASE_URL=http://localhost:8001` (and run `uvicorn app.sim_main:app --port 8001`) to use the standalone simulated app instead. See `.env.example`.
 
 ### Try it in 60 seconds
 
@@ -142,14 +146,16 @@ Each scenario activates a real failure in the simulated application — real log
 
 The built-in evaluation runs every scenario end-to-end — activate failure, create case, investigate, approve, verify — and scores four things: root-cause correctness, evidence grounding, tool selection and resolution verification.
 
-**Latest run: 15 / 15 scenarios passed**, each in tens of milliseconds. Results are stored and shown on the Evaluation dashboard.
+**Latest run: 15 / 15 scenarios passed** (measured ~145–197 ms per scenario, ~150 ms average). Results are stored and shown on the Evaluation dashboard.
 
 ## API overview
 
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
+| `GET` | `/` | Dashboard frontend (`app/static/index.html`) |
+| `GET` | `/api/health` | Backend service health check |
 | `GET` | `/api/dashboard` | Case counts and recent investigation activity |
-| `GET/POST` | `/api/cases` | List/search and create support cases |
+| `GET/POST` | `/api/cases` | List/search (`q`, `status`) and create support cases |
 | `GET` | `/api/cases/{id}` | Case detail with its investigations |
 | `POST` | `/api/cases/{id}/investigate` | Run the LangGraph investigation |
 | `GET` | `/api/investigations/{id}` | Investigation with hypotheses, steps and evidence |
@@ -160,6 +166,19 @@ The built-in evaluation runs every scenario end-to-end — activate failure, cre
 | `GET` | `/api/tools/health` | Simulated-app connectivity check |
 
 ## Architecture
+
+```mermaid
+flowchart TB
+    UI[Dashboard UI<br/>app/static] --> API[FastAPI Backend<br/>app/main.py]
+    API --> Agent[LangGraph Agent<br/>app/agent.py]
+    API --> Eval[Evaluation Harness<br/>/api/evaluations/run]
+    Eval --> Agent
+    Agent --> Tools[Diagnostic Tools<br/>app/tools.py]
+    Tools --> Sim[Simulated SaaS App<br/>app/sim_main.py]
+    Tools --> DB[(SQLite / PostgreSQL<br/>app/models.py, app/db.py)]
+    Tools --> Docs[Docs & Scenarios Corpus<br/>app/scenarios.py]
+    API --> DB
+```
 
 - **`app/main.py`** — cases, investigations, human review, verification, knowledge base, dashboard and evaluation APIs.
 - **`app/agent.py`** — LangGraph workflow (`classify → plan → hypothesise → collect → analyse → diagnose → human review`). Conclusions are derived from collected evidence signatures; confidence is evidence-derived, and the agent reports *insufficient evidence* rather than guessing. No LLM API key is required — the deterministic evidence engine keeps evaluation reproducible, and the node structure allows dropping in an LLM classifier/planner later without changing tools, evidence or verification.
@@ -173,6 +192,10 @@ The built-in evaluation runs every scenario end-to-end — activate failure, cre
 
 ```
 supporttrace/
+├── .github/
+│   ├── ISSUE_TEMPLATE/  # Bug report, feature request & template config
+│   └── workflows/
+│       └── tests.yml    # GitHub Actions CI workflow
 ├── app/
 │   ├── main.py          # API: cases, investigations, review, verification, evaluation
 │   ├── agent.py         # LangGraph investigation workflow
@@ -182,32 +205,51 @@ supporttrace/
 │   ├── models.py        # SQLAlchemy models
 │   ├── db.py            # Database engine/session
 │   └── static/          # Dashboard frontend (index.html, style.css, app.js)
-├── tests/               # pytest suite
+├── scripts/
+│   └── seed_demo.py     # Offline seed & sample investigation demo script
+├── tests/
+│   ├── conftest.py      # Shared fixtures (isolated SQLite DB, in-process sim app)
+│   ├── test_agent.py    # Classification, matching & insufficient-evidence tests
+│   ├── test_api.py      # REST endpoint & review/verification workflow tests
+│   ├── test_evaluations.py # Parametrized 15-scenario + evaluation endpoint tests
+│   ├── test_scenarios.py   # Scenario catalog & doc corpus integrity tests
+│   ├── test_sim.py      # Simulated SaaS failure/remediation tests
+│   └── test_tools.py    # SQL safety boundary, log/API/doc tool tests
 ├── docs/                # Screenshots
+├── CONTRIBUTING.md      # Contributor guide and local dev commands
 ├── DESIGN.md            # Design system documentation
+├── pyproject.toml       # Pytest, coverage and ruff configuration
 ├── docker-compose.yml   # PostgreSQL + backend + simulated app
 ├── Dockerfile
-└── requirements.txt
+├── requirements.txt
+└── requirements-dev.txt
 ```
 
 ## Tech stack
 
 **Backend:** Python 3.12 · FastAPI · LangGraph · SQLAlchemy 2 · Pydantic · httpx · Uvicorn
 **Database:** PostgreSQL 16 (Docker Compose) · SQLite for local zero-setup runs
-**Frontend:** vanilla HTML/CSS/JS served by FastAPI — no build step
-**DevOps:** Docker Compose · GitHub Actions CI
+**Frontend:** vanilla HTML/CSS/JS served by FastAPI — no build step, no CDN dependencies
+**DevOps:** Docker Compose · GitHub Actions CI · pytest / pytest-cov · ruff
 
 ## Testing
 
 ```bash
+pip install -r requirements-dev.txt
 python -m pytest tests -q
+python -m pytest tests -q --cov=app --cov-report=term-missing
+ruff check app tests scripts
 ```
 
-The suite covers the SQL tool’s safety boundary (write/multi-statement/non-allow-listed queries are rejected), classification, evidence-to-diagnosis matching (including the *insufficient evidence* path) and documentation search. CI runs the same suite on every push.
+The suite contains **87 test functions (130 collected cases with parametrization)** achieving **99% total coverage of `app/`** (`agent.py` 96%, `main.py` 99%, `tools.py` 96%, remaining modules 100%). It covers the SQL tool’s safety boundary (write/multi-statement/non-allow-listed queries are rejected), classification, evidence-to-diagnosis matching (including the *insufficient evidence* path), documentation search, the full API/review lifecycle, the simulated app, **parametrized end-to-end tests for all 15 scenarios**, and the `POST /api/evaluations/run` endpoint. CI runs on every push.
+
+## Contributing
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for local setup, adding new failure scenarios, and pull-request checks.
 
 ## Design
 
-The frontend uses the **AI Security Plane design system** — *“a commit graph on paper”*: warm paper ground, graphite ramp, ink for structure and colour reserved for state, Schibsted Grotesk (400/500) with Geist Mono for data, flat hairline cards, and investigation steps drawn as a commit-graph rail. Light (paper) and dark (night ramp) themes are both supported. See [`DESIGN.md`](DESIGN.md).
+The frontend uses the **AI Security Plane design system** — *“a commit graph on paper”*: warm paper ground, graphite ramp, ink for structure and colour reserved for state, refined system sans and monospace font stacks (no CDN webfonts), flat hairline cards, and investigation steps drawn as a commit-graph rail. Light (paper) and dark (night ramp) themes follow `prefers-color-scheme` by default, with a manual toggle persisted in `localStorage`. See [`DESIGN.md`](DESIGN.md).
 
 ## Roadmap
 
