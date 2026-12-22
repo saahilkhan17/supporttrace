@@ -61,6 +61,7 @@ This project was built as a portfolio piece demonstrating practical **AI agent o
 
 - **Support case management** — create, search and track cases by severity (Critical → Low) and status (Open, Investigating, Awaiting Review, Resolved, Escalated).
 - **LangGraph investigation workflow** — classify → plan → hypothesise → collect → analyse → diagnose → recommend → human review, with tool-call tracking, step history and a maximum-iteration budget.
+- **Optional LLM + AI Security Plane** — any OpenAI-compatible LLM (OpenAI, Groq, Gemini, OpenRouter, local Ollama) can refine classification and summarise investigations, wrapped by a security plane: prompt-injection scanning of case + evidence, PII/secret redaction before anything reaches the model, tool-call allow-list auditing, and a grounding check that rejects LLM output asserting error codes the evidence didn't support. No key configured = fully deterministic mode (see [AI integration](#ai-integration--the-ai-security-plane)).
 - **Controlled diagnostic tools** — log search by request ID/severity/error code, approved HTTP probes against a simulated SaaS app, **allow-listed read-only SQL** (writes and multi-statements are rejected), and troubleshooting-documentation search. No shell access, no destructive operations, ever.
 - **Evidence ledger** — every evidence item records its type, source system, timestamp, request ID, extracted content, related hypothesis and whether it supports or contradicts it. Diagnoses link back to evidence IDs.
 - **Root-cause reports** — classification, hypotheses considered, tools used, evidence collected, most likely root cause, alternatives, recommended resolution, unresolved uncertainties and escalation suggestions.
@@ -92,6 +93,19 @@ flowchart LR
     N -- no --> P[Verification failed]
     L -- reject / escalate --> Q[Back to engineer]
 ```
+
+## AI integration & the AI Security Plane
+
+SupportTrace's brain is deliberately split in two. The **deterministic evidence engine** always decides the root cause and confidence from collected evidence signatures — never from a model's self-report. An **optional LLM** (any OpenAI-compatible provider) then only refines the classification (within a fixed taxonomy) and writes a short engineer summary. Every model/tool interaction passes through the **AI Security Plane** (`app/security_plane.py`, inspired by the author's AI Security Plane design system):
+
+1. **Intake scan** — case text is scanned for prompt-injection patterns (instruction override, system-prompt probes, role hijack, secret-exfiltration attempts); findings are recorded on the investigation.
+2. **Redaction** — emails, bearer/JWT/API-key tokens, secret assignments and card numbers are stripped from anything sent to the LLM provider. Redaction counts are reported per investigation.
+3. **Tool allow-list audit** — only `log_search`, `api_diagnostic`, `sql_investigation` (allow-listed read-only SQL), `doc_search` and the LLM call itself may run; every call is logged, anything else is denied.
+4. **Evidence scan** — collected logs/API/SQL evidence is scanned again for injections; evidence is treated as data, never as instructions.
+5. **Grounding check** — the LLM summary is redacted and rejected if it asserts an error code the evidence engine didn't find. Root cause and confidence can never come from the model.
+6. **Human review** — unchanged: nothing is applied until an engineer approves and the verification probe passes.
+
+Status is visible anytime at `GET /api/ai/status`. Enable the LLM by setting `LLM_API_KEY` plus optionally `LLM_BASE_URL` / `LLM_MODEL` (free-tier friendly: Groq, Google AI Studio's Gemini OpenAI-compatible endpoint, OpenRouter, or a local Ollama — see `.env.example`). With no key set, everything above still runs in deterministic mode and the 15-scenario evaluation stays bit-for-bit reproducible.
 
 ## Quick start
 
@@ -213,6 +227,8 @@ supporttrace/
 │   ├── main.py          # API: cases, investigations, review, verification, evaluation
 │   ├── agent.py         # LangGraph investigation workflow
 │   ├── tools.py         # Controlled diagnostic tools (logs, API, SQL, docs)
+│   ├── llm.py           # Optional OpenAI-compatible LLM client (classification + summary)
+│   ├── security_plane.py# AI Security Plane: injection scan, redaction, tool audit, grounding
 │   ├── sim_main.py      # Simulated SaaS app with 15 failure scenarios
 │   ├── scenarios.py     # Scenario definitions + troubleshooting docs corpus
 │   ├── models.py        # SQLAlchemy models
@@ -266,7 +282,7 @@ The frontend uses the **AI Security Plane design system** — *“a commit graph
 
 ## Roadmap
 
-- [ ] LLM-backed classification and hypothesis generation behind the same LangGraph nodes and tool boundaries
+- [x] LLM-backed classification refinement and summarisation (any OpenAI-compatible provider) behind the AI Security Plane — injection scan, secret redaction, tool allow-list audit, grounding check; deterministic evidence engine still decides root cause/confidence
 - [ ] Streaming investigation progress (SSE)
 - [ ] Authentication and role-based access for the dashboard
 - [ ] Additional scenarios (memory pressure, cache stampede, clock skew, TLS expiry, queue backlog)

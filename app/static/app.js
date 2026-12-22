@@ -361,12 +361,25 @@ function renderInvestigation(inv){
     statusPill.textContent = (inv.status || '').replace(/_/g, ' ');
     const pct = Math.round((inv.confidence || 0) * 100);
     const barCls = inv.status === 'verified' ? 'confbar is-ok' : 'confbar';
+    const ai = inv.diagnosis.ai || null;
+    const aiHtml = ai ? `
+      <div class="ai-plane">
+        <span>AI Security Plane:
+          <strong>${ai.mode === 'llm' ? 'LLM' + (ai.model ? ' (' + esc(ai.model) + ')' : '') : 'deterministic (no LLM key)'}</strong> ·
+          injection findings: ${((ai.findings || []).length)} ·
+          secrets redacted: ${Object.values(ai.redactions || {}).reduce((a, b) => a + b, 0)} ·
+          tool calls audited: ${((ai.tool_calls || []).length)} ·
+          grounded: ${ai.grounded === false ? 'rejected' : 'ok'}
+        </span>
+        ${ai.summary ? `<p>${esc(ai.summary)}</p>` : ''}
+      </div>` : '';
     $('diagMeta').innerHTML = `
       <div class="conf-wrap">
         <span>Evidence-derived confidence: <strong>${pct}%</strong></span>
         ${inv.diagnosis.error_code ? `<span>Error code: <code>${esc(inv.diagnosis.error_code)}</code></span>` : ''}
       </div>
-      <div class="${barCls}" role="img" aria-label="Confidence ${pct} percent"><i style="transform:scaleX(${pct / 100})"></i></div>`;
+      <div class="${barCls}" role="img" aria-label="Confidence ${pct} percent"><i style="transform:scaleX(${pct / 100})"></i></div>
+      ${aiHtml}`;
     $('diagRec').textContent = (inv.recommendation || {}).action || '—';
     $('diagAlt').textContent = inv.diagnosis.alternative_explanations?.length
       ? 'Alternatives considered: ' + inv.diagnosis.alternative_explanations.join(' ')

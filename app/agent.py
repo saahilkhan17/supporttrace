@@ -6,16 +6,19 @@ analyse -> verify hypotheses -> diagnose -> recommend -> human review
 Every conclusion is derived from collected evidence signatures. Confidence
 is computed from supporting vs contradicting evidence, never self-reported.
 If evidence is insufficient the agent says so instead of inventing a cause.
-An optional OPENAI_API_KEY / ANTHROPIC_API_KEY is not required: the
-deterministic evidence engine runs without any LLM key, which keeps the
-evaluation reproducible.
+An optional LLM (LLM_API_KEY, any OpenAI-compatible provider) may refine the
+classification and summarise the investigation, but everything passes the
+AI Security Plane first (app/security_plane.py): injection scan, secret
+redaction, tool allow-list audit, and a grounding check on LLM output.
+With no LLM key the deterministic evidence engine runs as before, which
+keeps the evaluation reproducible.
 """
 import re
 from typing import TypedDict
 
 from langgraph.graph import END, StateGraph
 
-from . import tools
+from . import llm, security_plane, tools
 from .db import SessionLocal
 from .models import Evidence
 from .scenarios import BY_ERROR
@@ -67,6 +70,7 @@ class InvState(TypedDict, total=False):
     recommendation: dict
     confidence: float
     tool_calls: list
+    audit: object
 
 def _step(state, name, detail):
     state.setdefault("steps", []).append({"node": name, "detail": detail})
@@ -104,6 +108,19 @@ def match_evidence_to_scenario(evidence):
 async def _run(state):
     case = state["case"]
     text = (case["title"] + " " + case["description"]).lower()
+    # AI Security Plane: scan the case before any model/tool use, and redact
+    # secrets/PII out of the copy that may leave this server for an LLM.
+    audit = security_plane.AIAudit()
+    state["audit"] = audit
+    audit.findings.extend(security_plane.scan_text(case["title"] + " " + case["description"], "case"))
+    redacted_text, red_counts = security_plane.redact(text)
+    audit.add_redactions(red_counts)
+    _step(
+        state,
+        "security_plane:intake_scan",
+        f"prompt-injection findings: {len(audit.findings)}; "
+        f"secret/PII items redacted before model use: {sum(red_counts.values())}",
+    )
     _step(state, "classify", f"Classified as {state['classification']}")
     _step(
         state,
@@ -118,6 +135,7 @@ async def _run(state):
                    "hypothesis_id": hid, "request_id": rid})
     # 1. Log search
     state["tool_calls"].append("log_search")
+    audit.record_tool("log_search")
     try:
         logs = await tools.log_search()
         recent = logs[-8:]
@@ -138,6 +156,7 @@ async def _run(state):
         probes = [("GET", "/health", {})]
     for method, path, headers in probes[:4]:
         state["tool_calls"].append(f"api_diagnostic {method} {path}")
+        audit.record_tool("api_diagnostic")
         try:
             r = await tools.api_diagnostic(
                 method,
@@ -160,6 +179,7 @@ async def _run(state):
             _step(state, "collect:api_diagnostic", f"{path} failed: {ex}")
     # 3. SQL investigation (read-only, allow-listed)
     state["tool_calls"].append("sql_investigation")
+    audit.record_tool("sql_investigation")
     try:
         rows = tools.sql_investigation("SELECT id, email, role FROM app_users")
         orders = tools.sql_investigation("SELECT id, status FROM app_orders")
@@ -180,6 +200,7 @@ async def _run(state):
         _step(state, "collect:sql_investigation", f"failed: {ex}")
     # 4. Documentation search
     state["tool_calls"].append("doc_search")
+    audit.record_tool("doc_search")
     db = SessionLocal()
     try:
         docs = tools.doc_search(text, db=db)
@@ -189,6 +210,19 @@ async def _run(state):
     finally:
         db.close()
     state["evidence"] = ev
+    # AI Security Plane: evidence is untrusted data too — scan it for injections
+    # trying to steer the agent or the LLM before analysis uses it.
+    ev_findings = []
+    for e in ev:
+        ev_findings.extend(security_plane.scan_text(e["content"], f"evidence:{e['type']}"))
+    if ev_findings:
+        audit.findings.extend(ev_findings)
+        _step(
+            state,
+            "security_plane:evidence_scan",
+            f"{len(ev_findings)} injection finding(s) in collected evidence "
+            "(treated as data, not instructions)",
+        )
     # Analysis: signature matching over evidence only
     scenario, code = match_evidence_to_scenario(ev)
     _step(state, "analyse", f"Evidence signatures matched: {code or 'none'}")
@@ -235,6 +269,48 @@ async def _run(state):
         }
         state["confidence"] = 0.0
         _step(state, "verify_hypotheses", "INSUFFICIENT EVIDENCE: no signature matched; refusing to guess")
+    # Optional LLM pass (AI Security Plane wrapped): the model may refine the
+    # classification within a fixed taxonomy and summarise the investigation,
+    # but its output is redacted again and grounding-checked against the
+    # deterministic diagnosis. Root cause and confidence never come from the LLM.
+    ai_summary = None
+    if llm.enabled():
+        audit.record_tool("llm_call")
+        try:
+            excerpts, ex_redactions = [], {}
+            for e in ev:
+                if e["type"] == "documentation":
+                    continue
+                clean, counts = security_plane.redact(e["content"])
+                excerpts.append(clean)
+                for kind, n in counts.items():
+                    ex_redactions[kind] = ex_redactions.get(kind, 0) + n
+            audit.add_redactions(ex_redactions)
+            out = await llm.analyse(redacted_text, excerpts, state["diagnosis"])
+            audit.llm_used = True
+            suggested = out.get("classification")
+            if suggested in llm.ALLOWED_CLASSIFICATIONS and suggested != state["classification"]:
+                _step(state, "llm:classify", f"LLM refined classification: {state['classification']} -> {suggested}")
+                state["classification"] = suggested
+            summary = security_plane.redact((out.get("summary") or "").strip())[0] or None
+            grounded, violations = security_plane.validate_grounding(
+                summary or "", state["diagnosis"].get("error_code")
+            )
+            audit.grounded = grounded
+            audit.violations = violations
+            if summary and grounded:
+                ai_summary = summary
+                _step(state, "llm:summary", f"LLM summary accepted (grounding check passed, model {llm.model()})")
+            else:
+                _step(state, "llm:summary", f"LLM summary rejected by grounding check: {violations or 'empty summary'}")
+        except Exception as ex:
+            _step(state, "llm:summary", f"LLM unavailable ({str(ex)[:120]}); deterministic result kept")
+    state["diagnosis"]["ai"] = {
+        **audit.report(),
+        "mode": "llm" if ai_summary else "deterministic",
+        "model": llm.model() if llm.enabled() else None,
+        "summary": ai_summary,
+    }
     _step(state, "diagnose", state["diagnosis"]["root_cause"])
     _step(state, "recommend", state["recommendation"]["action"])
     _step(state, "human_review", "Awaiting engineer approval. Nothing has been changed automatically.")

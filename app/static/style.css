@@ -239,6 +239,9 @@ textarea{resize:vertical}
 .confbar{height:8px;background:var(--ink-100);border-radius:99px;overflow:hidden;margin:8px 0 12px;border:1px solid var(--ink-150)}
 .confbar i{display:block;height:100%;background:var(--ink);border-radius:99px;transform-origin:left;transition:transform 320ms var(--ease-out)}
 .confbar.is-ok i{background:var(--ok)}
+.ai-plane{margin-top:10px;padding:10px 12px;border:1px solid var(--code-border);border-left:3px solid var(--ink);border-radius:var(--radius-md);background:var(--code-bg);font-family:var(--mono);font-size:.8rem;color:var(--muted)}
+.ai-plane strong{color:var(--ink)}
+.ai-plane p{margin:8px 0 0;font-family:inherit;color:var(--ink);line-height:1.5}
 .kb-meta{color:var(--muted);font-size:.82rem;margin:0}
 #verifyResult p{margin:10px 0 0;font-size:.88rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 

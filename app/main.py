@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from . import agent, tools
+from . import agent, llm, security_plane, tools
 from .db import Base, SessionLocal, engine, get_db
 from .models import AppOrder, AppUser, Case, EvalRun, Evidence, Investigation, KnowledgeArticle
 from .scenarios import BY_ID, SCENARIOS
@@ -52,6 +52,14 @@ class ReviewIn(BaseModel):
 
 @app.get("/api/health")
 def health(): return {"status": "ok", "service": "supporttrace"}
+
+@app.get("/api/ai/status")
+def ai_status():
+    return {
+        "llm": llm.status(),
+        "mode": "llm" if llm.enabled() else "deterministic",
+        "security_plane": security_plane.capabilities(),
+    }
 
 @app.get("/api/scenarios")
 def scenarios(): return SCENARIOS
