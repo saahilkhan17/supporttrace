@@ -14,8 +14,11 @@
   <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL">
   <img src="https://img.shields.io/badge/Evaluation-15%2F15%20scenarios-1f7a4d" alt="15/15 evaluation scenarios passing">
   <img src="https://img.shields.io/badge/coverage-99%25-1f7a4d" alt="99% test coverage">
+  <a href="https://supporttrace.vercel.app"><img src="https://img.shields.io/badge/Live%20demo-supporttrace.vercel.app-2ea44f" alt="Live demo"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License"></a>
 </p>
+
+**Live demo:** [https://supporttrace.vercel.app](https://supporttrace.vercel.app) — hosted free on Vercel (serverless, always on). Note: the live instance uses a temporary SQLite database, so cases created there may reset when the instance recycles; the site itself stays up 24×7.
 
 ![SupportTrace dashboard](docs/dashboard.png)
 
@@ -101,6 +104,16 @@ docker compose up --build
 ```
 
 Open **http://localhost:8000**. PostgreSQL, the backend and the simulated SaaS app (`http://localhost:8001/health`) start together.
+
+### Live deployment (free, Vercel)
+
+The live demo at [supporttrace.vercel.app](https://supporttrace.vercel.app) runs the same FastAPI app as a Vercel Python serverless function (`vercel.json`, dependencies declared in `pyproject.toml`'s `[project]` table, SQLite under `/tmp` via `DATABASE_URL=sqlite:////tmp/supporttrace.db`). To redeploy it yourself:
+
+```bash
+vercel link --project supporttrace
+vercel env add DATABASE_URL production   # value: sqlite:////tmp/supporttrace.db
+vercel deploy --prod
+```
 
 ### Local development (no Docker)
 

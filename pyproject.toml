@@ -1,3 +1,18 @@
+[project]
+name = "supporttrace"
+version = "0.1.0"
+description = "AI-powered technical support investigation platform"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.115.6",
+    "uvicorn[standard]==0.34.0",
+    "sqlalchemy==2.0.36",
+    "pydantic==2.10.3",
+    "httpx==0.28.1",
+    "langgraph==0.2.60",
+    "psycopg2-binary==2.9.10",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

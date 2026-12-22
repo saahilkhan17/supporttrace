@@ -1,0 +1,7 @@
+.venv
+.git
+tests
+docs
+scripts
+supporttrace.db
+__pycache__

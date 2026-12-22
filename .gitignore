@@ -12,3 +12,5 @@ shots/
 .env
 .venv/
 agentarena/
+.vercel
+.env*
