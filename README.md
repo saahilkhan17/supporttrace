@@ -117,7 +117,7 @@ cd supporttrace
 docker compose up --build
 ```
 
-Open **http://localhost:8000**. PostgreSQL, the backend and the simulated SaaS app (`http://localhost:8001/health`) start together.
+Open **http://localhost:8000** — the AI Security Plane–style landing page; the dashboard itself lives at **http://localhost:8000/dashboard**. PostgreSQL, the backend and the simulated SaaS app (`http://localhost:8001/health`) start together.
 
 ### Live deployment (free, Vercel)
 
@@ -179,7 +179,8 @@ The built-in evaluation runs every scenario end-to-end — activate failure, cre
 
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
-| `GET` | `/` | Dashboard frontend (`app/static/index.html`) |
+| `GET` | `/` | Landing page (`app/static/landing.html`) |
+| `GET` | `/dashboard` | Dashboard frontend (`app/static/index.html`) |
 | `GET` | `/api/health` | Backend service health check |
 | `GET` | `/api/dashboard` | Case counts and recent investigation activity |
 | `GET/POST` | `/api/cases` | List/search (`q`, `status`) and create support cases |

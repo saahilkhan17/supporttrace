@@ -318,6 +318,9 @@ async def tool_health():
     return {"sim": await tools.sim_request("GET", "/health")}
 
 @app.get("/")
-def root(): return FileResponse(STATIC / "index.html")
+def root(): return FileResponse(STATIC / "landing.html")
+
+@app.get("/dashboard")
+def dashboard_page(): return FileResponse(STATIC / "index.html")
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

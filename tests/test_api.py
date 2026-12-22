@@ -28,6 +28,15 @@ def test_root_page_returns_html(client):
     assert "<html" in res.text.lower()
 
 
+def test_root_serves_landing_and_dashboard_route_serves_app(client):
+    landing = client.get("/")
+    assert "AI Security Plane" in landing.text
+    assert 'href="/dashboard"' in landing.text
+    dash = client.get("/dashboard")
+    assert dash.status_code == 200
+    assert "Overview" in dash.text
+
+
 def test_list_scenarios(client):
     res = client.get("/api/scenarios")
     assert res.status_code == 200

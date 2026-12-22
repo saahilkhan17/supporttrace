@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en" data-type="software">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="page-type" content="software"><meta name="site-kind" content="software">
+<title>SupportTrace — evidence-backed support investigations</title>
+<meta name="description" content="SupportTrace diagnoses customer-reported application problems from logs, APIs, SQL and documentation — behind an AI Security Plane — then verifies fixes before anything is marked resolved.">
+<meta name="color-scheme" content="light dark">
+<script>try{var t=localStorage.getItem('st-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<style>
+/* SupportTrace landing — AI Security Plane design system ("a commit graph on paper").
+   Tokens mirror app/static/style.css exactly: paper ground, graphite ramp,
+   ink for structure, colour only for state. No CDN webfonts. */
+:root{
+  --paper:#fafaf9; --sheet:#ffffff; --sidebar:#f4f3f1;
+  --ink:#171716; --ink-800:#2e2e2c; --ink-600:#4c4b47; --ink-500:#686762;
+  --ink-200:#dcdbd7; --ink-150:#e7e6e3; --ink-100:#f1f0ed;
+  --muted:#5c5b57;
+  --ok:#1f7a4d; --warn:#9a5706; --error:#b42318; --high:#c2410c; --low:#52514d;
+  --code-bg:#f4f3f0; --code-border:#e3e2de;
+  --radius-sm:6px; --radius-md:8px; --radius-lg:10px; --radius-xl:14px;
+  --font:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;
+  --content-max:1160px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#121211; --sheet:#1a1a19; --sidebar:#0e0e0d;
+    --ink:#ecebe8; --ink-800:#2e2e2b; --ink-600:#c2c1bb; --ink-500:#989792;
+    --ink-200:#343430; --ink-150:#272725; --ink-100:#222220;
+    --muted:#a8a7a1;
+    --ok:#5cc08a; --warn:#e3ad58; --error:#f27d6e; --high:#f0945e; --low:#a8a7a1;
+    --code-bg:#141413; --code-border:#2c2c29;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#121211; --sheet:#1a1a19; --sidebar:#0e0e0d;
+  --ink:#ecebe8; --ink-800:#2e2e2b; --ink-600:#c2c1bb; --ink-500:#989792;
+  --ink-200:#343430; --ink-150:#272725; --ink-100:#222220;
+  --muted:#a8a7a1;
+  --ok:#5cc08a; --warn:#e3ad58; --error:#f27d6e; --high:#f0945e; --low:#a8a7a1;
+  --code-bg:#141413; --code-border:#2c2c29;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 .9375rem/1.55 var(--font);overflow-wrap:break-word}
+::selection{background:var(--ink);color:var(--paper)}
+:focus-visible{outline:none;box-shadow:0 0 0 2px var(--paper),0 0 0 4px color-mix(in srgb,var(--ink) 55%,transparent);border-radius:6px}
+a{color:inherit}
+.wrap{max-width:var(--content-max);margin:0 auto;padding:0 20px}
+h1,h2,h3{letter-spacing:-.02em;line-height:1.15;margin:0}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}
+/* header */
+.topbar{border-bottom:1px solid var(--ink-150);background:var(--paper);position:sticky;top:0;z-index:10}
+.topbar-in{display:flex;align-items:center;gap:18px;padding:12px 0}
+.mark{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-weight:650;font-size:1.02rem;letter-spacing:-.01em}
+.mark-box{display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--ink-200);border-radius:var(--radius-md);background:var(--sidebar);color:var(--ink)}
+.topnav{display:flex;gap:4px;margin-left:auto}
+.topnav a{padding:7px 11px;border-radius:var(--radius-md);color:var(--muted);text-decoration:none;font-size:.9rem}
+.topnav a:hover{color:var(--ink);background:var(--ink-100)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:9px 16px;border-radius:var(--radius-lg);border:1px solid var(--ink-200);background:var(--sheet);color:var(--ink);font:600 .9rem var(--font);text-decoration:none;cursor:pointer;transition:transform 160ms cubic-bezier(.23,1,.32,1)}
+.btn:hover{border-color:var(--ink-500)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.btn.primary:hover{opacity:.92}
+.theme-toggle{min-height:36px;padding:6px 12px;border-radius:var(--radius-lg);border:1px solid var(--ink-200);background:var(--sheet);color:var(--ink-800);font:600 .82rem var(--font);cursor:pointer}
+/* hero */
+.hero{padding:64px 0 40px}
+.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:start}
+.eyebrow{font-family:var(--mono);font-size:.72rem;font-weight:650;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;margin:0 0 14px}
+.hero h1{font-size:clamp(2rem,4.6vw,3.1rem);font-weight:700}
+.hero h1 .thin{color:var(--ink-500);font-weight:550}
+.lede{font-size:1.08rem;line-height:1.65;color:var(--muted);margin:18px 0 26px;max-width:34em}
+.hero-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.hero-note{font-family:var(--mono);font-size:.78rem;color:var(--muted);margin:16px 0 0}
+.panel{background:var(--sheet);border:1px solid var(--ink-150);border-radius:var(--radius-xl);padding:18px 20px}
+.panel h3{font-size:.95rem;margin-bottom:12px}
+/* commit-graph trace (mirrors dashboard steps + diagnosis merge rail) */
+.trace{list-style:none;margin:0;padding:0 0 0 26px;position:relative}
+.trace::before{content:"";position:absolute;left:7px;top:8px;bottom:8px;width:2px;background:var(--ink-200)}
+.trace li{position:relative;padding:5px 0}
+.trace li::before{content:"";position:absolute;left:-26px;top:11px;width:12px;height:12px;border-radius:50%;background:var(--sheet);border:2px solid var(--ink)}
+.trace li.merge::before{background:var(--ink)}
+.trace b{font-size:.88rem}
+.trace span{display:block;font-family:var(--mono);font-size:.76rem;color:var(--muted)}
+.diag{margin-top:14px;padding:14px 16px 14px 18px;border:1px solid var(--ink-150);border-left:3px solid var(--ink);border-radius:var(--radius-md);background:var(--sheet)}
+.diag .root{font-weight:700;font-size:1.02rem;margin:2px 0 8px}
+.confbar{height:8px;background:var(--ink-100);border-radius:99px;overflow:hidden;margin:8px 0 4px;border:1px solid var(--ink-150)}
+.confbar i{display:block;height:100%;background:var(--ok);transform:scaleX(.91);transform-origin:left}
+.diag-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-family:var(--mono);font-size:.74rem;color:var(--muted)}
+/* stats */
+.stat-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:44px 0 0}
+.stat{background:var(--sheet);border:1px solid var(--ink-150);border-radius:var(--radius-xl);padding:16px 18px}
+.stat .n{font-family:var(--mono);font-size:1.5rem;font-weight:650;letter-spacing:-.02em}
+.stat .l{color:var(--muted);font-size:.84rem;margin-top:2px}
+/* sections */
+section.block{padding:52px 0 0}
+.section-head{max-width:42em;margin-bottom:22px}
+.section-head h2{font-size:1.6rem;font-weight:700}
+.section-head p{color:var(--muted);margin:10px 0 0;line-height:1.65}
+.flow-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.card{background:var(--sheet);border:1px solid var(--ink-150);border-radius:var(--radius-xl);padding:18px}
+.card .idx{font-family:var(--mono);font-size:.72rem;color:var(--muted);letter-spacing:.1em}
+.card h3{font-size:1rem;margin:6px 0 6px}
+.card p{margin:0;color:var(--muted);font-size:.9rem;line-height:1.6}
+.plane-rows{display:grid;gap:0;border:1px solid var(--ink-150);border-radius:var(--radius-xl);background:var(--sheet);overflow:hidden}
+.plane-row{display:grid;grid-template-columns:44px 220px 1fr;gap:14px;padding:15px 18px;align-items:baseline}
+.plane-row + .plane-row{border-top:1px solid var(--ink-150)}
+.plane-row .idx{font-family:var(--mono);font-size:.76rem;color:var(--muted)}
+.plane-row b{font-size:.94rem}
+.plane-row p{margin:0;color:var(--muted);font-size:.9rem}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;border:1px solid var(--ink-200);background:var(--ink-100);font-family:var(--mono);font-size:.74rem;font-weight:600}
+.pill .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-family:var(--mono);font-size:.78rem;padding:6px 11px;border:1px solid var(--ink-200);border-radius:99px;background:var(--sheet);color:var(--ink-800)}
+.cta{margin:56px 0 64px;padding:34px;text-align:center;background:var(--sheet);border:1px solid var(--ink-150);border-radius:var(--radius-xl)}
+.cta h2{font-size:1.5rem;margin-bottom:8px}
+.cta p{color:var(--muted);margin:0 0 20px}
+footer{border-top:1px solid var(--ink-150);padding:22px 0 34px;color:var(--muted);font-size:.86rem}
+.fade-up{animation:fadeUp 420ms cubic-bezier(.23,1,.32,1) both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (max-width:980px){
+  .hero-grid{grid-template-columns:1fr}
+  .stat-strip{grid-template-columns:repeat(2,1fr)}
+  .flow-grid{grid-template-columns:1fr 1fr}
+  .plane-row{grid-template-columns:34px 1fr}
+  .plane-row p{grid-column:2}
+  .topnav{display:none}
+}
+@media (max-width:560px){.flow-grid{grid-template-columns:1fr}.stat-strip{grid-template-columns:1fr 1fr}}
+@media (prefers-reduced-motion:reduce){.fade-up{animation:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="mark" href="/" aria-label="SupportTrace home">
+      <span class="mark-box"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 3v18"/><path d="M6 8c5 0 5 6 10 6"/><circle cx="6" cy="8" r="2.2" fill="var(--sidebar)"/><circle cx="18" cy="14" r="2.2" fill="var(--sidebar)"/></svg></span>
+      <span>SupportTrace</span>
+    </a>
+    <nav class="topnav" aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#plane">AI Security Plane</a>
+      <a href="#scenarios">Scenarios</a>
+    </nav>
+    <button class="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Toggle color theme" aria-pressed="false" style="margin-left:auto">Night</button>
+    <a class="btn primary" href="/dashboard">Open dashboard</a>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero fade-up">
+    <div class="hero-grid">
+      <div>
+        <p class="eyebrow">AI-powered technical support investigation</p>
+        <h1>Every diagnosis,<br><span class="thin">traced to evidence.</span></h1>
+        <p class="lede">SupportTrace investigates customer-reported problems the way a careful engineer would — searching real logs, probing APIs, running read-only SQL and checking documentation — then stops for your approval before anything is called “fixed”. No invented root causes. No unguarded AI.</p>
+        <div class="hero-actions">
+          <a class="btn primary" href="/dashboard">Open the dashboard</a>
+          <a class="btn" href="#plane">See the AI Security Plane</a>
+        </div>
+        <p class="hero-note">live status — <span id="aiMode">AI Security Plane: checking…</span></p>
+      </div>
+      <div class="panel" aria-label="Example investigation trace">
+        <h3>Investigation trace <span class="muted mono" style="font-size:.74rem;font-weight:400">· expired-token case</span></h3>
+        <ol class="trace">
+          <li><b>Classify</b><span>Authentication — symptom matched 401 / token</span></li>
+          <li><b>Collect evidence</b><span>log_search · api_diagnostic · sql_investigation · doc_search</span></li>
+          <li><b>Analyse</b><span>evidence signature: token_expired</span></li>
+          <li class="merge"><b>Diagnose — awaiting your review</b><span>nothing changed automatically</span></li>
+          <li><b>Verify</b><span>approved fix applied, probe re-run</span></li>
+        </ol>
+        <div class="diag">
+          <div class="root">Expired access token</div>
+          <div class="confbar" role="img" aria-label="Confidence 91 percent"><i></i></div>
+          <div class="diag-meta"><span>evidence-derived confidence: 91%</span><span>error_code: token_expired</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-strip" aria-label="Project facts">
+      <div class="stat"><div class="n">15</div><div class="l">reproducible failure scenarios</div></div>
+      <div class="stat"><div class="n">15/15</div><div class="l">evaluation scenarios passing</div></div>
+      <div class="stat"><div class="n">99%</div><div class="l">test coverage of the app</div></div>
+      <div class="stat"><div class="n">0</div><div class="l">unaudited AI or tool calls — ever</div></div>
+    </div>
+  </div>
+
+  <section class="block wrap" id="how">
+    <div class="section-head">
+      <p class="eyebrow">How it works</p>
+      <h2>Investigate. Approve. Verify.</h2>
+      <p>The LangGraph workflow classifies the problem, tests hypotheses against controlled tools, and derives its conclusion only from collected evidence. Confidence is computed from supporting vs contradicting evidence — never from a model’s self-report.</p>
+    </div>
+    <div class="flow-grid">
+      <div class="card"><div class="idx">01</div><h3>Classify</h3><p>Read the symptom, name the problem area, and generate testable hypotheses.</p></div>
+      <div class="card"><div class="idx">02</div><h3>Collect</h3><p>Search logs, probe endpoints, inspect the database read-only, and check the guides. Every item lands in an evidence ledger.</p></div>
+      <div class="card"><div class="idx">03</div><h3>Diagnose</h3><p>Match hypotheses against evidence signatures. When evidence is insufficient, the agent says so instead of guessing.</p></div>
+      <div class="card"><div class="idx">04</div><h3>Verify</h3><p>Apply the approved fix to the simulated app and re-run its probe. Only a passing probe marks the case resolved.</p></div>
+    </div>
+  </section>
+
+  <section class="block wrap" id="plane">
+    <div class="section-head">
+      <p class="eyebrow">AI Security Plane</p>
+      <h2>AI that can’t go off the evidence.</h2>
+      <p>An optional LLM (any OpenAI-compatible provider) may refine classification and summarise investigations — but every model and tool interaction passes through five guardrails first. Root cause and confidence always come from evidence, and a human approves before anything is “fixed”.</p>
+    </div>
+    <div class="plane-rows">
+      <div class="plane-row"><span class="idx">01</span><b>Intake scan</b><p>Case text is scanned for prompt-injection patterns — instruction overrides, system-prompt probes, role hijacks, exfiltration attempts. Findings are recorded, never obeyed.</p></div>
+      <div class="plane-row"><span class="idx">02</span><b>Secret redaction</b><p>Emails, bearer/JWT/API-key tokens, secret assignments and card numbers are stripped from anything sent to a model provider.</p></div>
+      <div class="plane-row"><span class="idx">03</span><b>Tool allow-list audit</b><p>Only four read-only diagnostic tools (and the LLM call itself) may run. Every call is logged; anything else is denied.</p></div>
+      <div class="plane-row"><span class="idx">04</span><b>Evidence scan</b><p>Collected logs and API responses are scanned again for injections. Evidence is treated as data — never as instructions.</p></div>
+      <div class="plane-row"><span class="idx">05</span><b>Grounding check</b><p>LLM output that asserts an error code the evidence didn’t support is rejected outright. Then a human reviews before any fix is applied and verified.</p></div>
+    </div>
+    <p style="margin-top:14px"><span class="pill"><span class="dot" aria-hidden="true"></span><span id="aiMode2">AI Security Plane active</span></span></p>
+  </section>
+
+  <section class="block wrap" id="scenarios">
+    <div class="section-head">
+      <p class="eyebrow">Reproducible scenarios</p>
+      <h2>Real failures, on tap.</h2>
+      <p>Each scenario activates a real failure in the simulated SaaS app — real logs, real HTTP responses — so investigations collect genuine evidence. The evaluation harness runs all fifteen end-to-end and scores accuracy, grounding and verification.</p>
+    </div>
+    <div class="chips">
+      <span class="chip">invalid_api_auth · 401</span><span class="chip">expired_token · 401</span><span class="chip">missing_env_var · 500</span><span class="chip">db_timeout</span><span class="chip">missing_record · order 2002</span><span class="chip">rate_limit · 429</span><span class="chip">shipping_timeout · 504</span><span class="chip">invalid_payload · 422</span><span class="chip">forbidden · 403</span><span class="chip">slow_query</span><span class="chip">dependency_down · 503</span><span class="chip">duplicate_key · 409</span><span class="chip">bad_webhook_signature · 400</span><span class="chip">feature_flag_off</span><span class="chip">case_sensitive_sql</span>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <div class="cta panel">
+      <h2>See an investigation trace evidence.</h2>
+      <p>Create a case from a scenario, run Investigate, and watch hypotheses, tool calls and the evidence ledger fill in — then approve and verify the fix yourself.</p>
+      <a class="btn primary" href="/dashboard">Open the dashboard</a>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>SupportTrace runs locally with SQLite or Docker Compose, or free on Vercel. The simulated app is a controlled test environment — no production system is changed automatically. Design system: AI Security Plane — “a commit graph on paper”.</p>
+  </div>
+</footer>
+
+<script>
+function toggleTheme(){
+  var d=document.documentElement;
+  var next=d.dataset.theme==='dark'?'light':'dark';
+  d.dataset.theme=next;
+  try{localStorage.setItem('st-theme',next);}catch(e){}
+  syncThemeBtn(next);
+}
+function syncThemeBtn(t){
+  document.querySelectorAll('.theme-toggle').forEach(function(b){
+    var dark=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);
+    b.textContent=dark?'Light':'Night';
+    b.setAttribute('aria-pressed', String(dark));
+  });
+}
+syncThemeBtn(document.documentElement.dataset.theme||null);
+fetch('/api/ai/status').then(function(r){return r.json();}).then(function(s){
+  var label;
+  if(s.mode==='llm'){ label='LLM connected — '+s.llm.model+' (AI Security Plane active)'; }
+  else{ label='deterministic mode — AI Security Plane active, no LLM key configured'; }
+  var a=document.getElementById('aiMode'); if(a) a.textContent=label;
+  var b=document.getElementById('aiMode2'); if(b) b.textContent=label;
+}).catch(function(){
+  var a=document.getElementById('aiMode'); if(a) a.textContent='AI Security Plane active';
+});
+</script>
+</body>
+</html>
