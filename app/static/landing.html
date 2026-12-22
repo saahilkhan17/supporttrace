@@ -170,7 +170,7 @@ footer{border-top:1px solid var(--ink-150);padding:22px 0 34px;color:var(--muted
         <h3>Investigation trace <span class="muted mono" style="font-size:.74rem;font-weight:400">· expired-token case</span></h3>
         <ol class="trace">
           <li><b>Classify</b><span>Authentication — symptom matched 401 / token</span></li>
-          <li><b>Collect evidence</b><span>log_search · api_diagnostic · sql_investigation · doc_search</span></li>
+          <li><b>Collect evidence</b><span>log_search, api_diagnostic, sql_investigation, doc_search</span></li>
           <li><b>Analyse</b><span>evidence signature: token_expired</span></li>
           <li class="merge"><b>Diagnose — awaiting your review</b><span>nothing changed automatically</span></li>
           <li><b>Verify</b><span>approved fix applied, probe re-run</span></li>
@@ -194,7 +194,7 @@ footer{border-top:1px solid var(--ink-150);padding:22px 0 34px;color:var(--muted
   <section class="block wrap" id="how">
     <div class="section-head">
       <p class="eyebrow">How it works</p>
-      <h2>Investigate. Approve. Verify.</h2>
+      <h2>How a case flows</h2>
       <p>The LangGraph workflow classifies the problem, tests hypotheses against controlled tools, and derives its conclusion only from collected evidence. Confidence is computed from supporting vs contradicting evidence — never from a model’s self-report.</p>
     </div>
     <div class="flow-grid">
@@ -248,21 +248,33 @@ footer{border-top:1px solid var(--ink-150);padding:22px 0 34px;color:var(--muted
 </footer>
 
 <script>
-function toggleTheme(){
-  var d=document.documentElement;
-  var next=d.dataset.theme==='dark'?'light':'dark';
-  d.dataset.theme=next;
-  try{localStorage.setItem('st-theme',next);}catch(e){}
-  syncThemeBtn(next);
+var mqlDark=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
+function isDarkTheme(){
+  var explicit=document.documentElement.dataset.theme;
+  if(explicit==='dark') return true;
+  if(explicit==='light') return false;
+  return Boolean(mqlDark&&mqlDark.matches);
 }
-function syncThemeBtn(t){
+function toggleTheme(){
+  var dark=!isDarkTheme();
+  document.documentElement.dataset.theme=dark?'dark':'light';
+  try{localStorage.setItem('st-theme', dark?'dark':'light');}catch(e){}
+  syncThemeBtn();
+}
+function syncThemeBtn(){
+  var dark=isDarkTheme();
   document.querySelectorAll('.theme-toggle').forEach(function(b){
-    var dark=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);
     b.textContent=dark?'Light':'Night';
     b.setAttribute('aria-pressed', String(dark));
+    b.setAttribute('aria-label', dark?'Switch to paper (light) theme':'Switch to night (dark) theme');
   });
 }
-syncThemeBtn(document.documentElement.dataset.theme||null);
+if(mqlDark&&typeof mqlDark.addEventListener==='function'){
+  mqlDark.addEventListener('change', function(){
+    if(!document.documentElement.dataset.theme) syncThemeBtn();
+  });
+}
+syncThemeBtn();
 fetch('/api/ai/status').then(function(r){return r.json();}).then(function(s){
   var label;
   if(s.mode==='llm'){ label='LLM connected — '+s.llm.model+' (AI Security Plane active)'; }
