@@ -35,6 +35,8 @@ def test_root_serves_landing_and_dashboard_route_serves_app(client):
     dash = client.get("/dashboard")
     assert dash.status_code == 200
     assert "Overview" in dash.text
+    assert 'id="dashRingCanvas"' in dash.text
+    assert 'src="/static/three/dashboard-ring.js"' in dash.text
 
 
 def test_landing_includes_3d_scenes_and_vendor(client):

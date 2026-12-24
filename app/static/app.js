@@ -177,6 +177,14 @@ async function loadOverview(){
       ['Escalated cases', d.escalated]
     ].map(([k, v]) => `<div class="stat"><b>${esc(v ?? 0)}</b><span>${esc(k)}</span></div>`).join('');
 
+    const ringWrap = $('dashRingWrap');
+    const ringText = $('dashRingText');
+    const ringTotal = d.total_cases || 0;
+    if (ringWrap) ringWrap.dataset.progress = String(ringTotal ? (d.resolved || 0) / ringTotal : 0);
+    if (ringText) ringText.textContent = ringTotal
+      ? `${d.resolved} of ${ringTotal} cases resolved — the ring closes when every case is verified resolved.`
+      : 'No cases yet — the ring closes as cases are verified resolved.';
+
     if (d.latest_steps && d.latest_steps.length){
       traceEl.className = 'panel trace';
       traceEl.innerHTML = d.latest_steps.slice(0, 6).map(s => `<li><b>${esc(s.node)}</b> — ${esc(s.detail)}</li>`).join('');

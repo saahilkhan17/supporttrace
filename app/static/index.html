@@ -54,6 +54,12 @@
         </div>
       </div>
       <div class="stat-grid" id="stats" aria-live="polite"></div>
+      <section aria-labelledby="ringH" class="panel ring-panel">
+        <h2 id="ringH">Resolution ring</h2>
+        <div class="dash-ring-wrap" id="dashRingWrap" data-progress="0" aria-hidden="true"><canvas id="dashRingCanvas"></canvas></div>
+        <div class="dash-ring-fallback" id="dashRingFallback" aria-hidden="true"></div>
+        <p class="kb-meta dash-ring-text" id="dashRingText">Loading case counts…</p>
+      </section>
       <div class="overview-grid">
         <section aria-labelledby="activityH" class="minw">
           <h2 id="activityH">Recent investigation activity</h2>
@@ -187,5 +193,6 @@
 </footer>
 <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="false"></div>
 <script src="/static/app.js?v=4"></script>
+<script type="module" src="/static/three/dashboard-ring.js"></script>
 </body>
 </html>
