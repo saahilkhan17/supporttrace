@@ -37,6 +37,16 @@ def test_root_serves_landing_and_dashboard_route_serves_app(client):
     assert "Overview" in dash.text
 
 
+def test_landing_includes_3d_scenes_and_vendor(client):
+    landing = client.get("/")
+    assert 'data-testid="commit-graph"' in landing.text
+    assert 'id="scatterCanvas"' in landing.text
+    assert 'id="ringCanvas"' in landing.text
+    assert 'src="/static/three/main.js"' in landing.text
+    vendor = client.get("/static/vendor/three.module.min.js")
+    assert vendor.status_code == 200 and len(vendor.content) > 100_000
+
+
 def test_list_scenarios(client):
     res = client.get("/api/scenarios")
     assert res.status_code == 200
